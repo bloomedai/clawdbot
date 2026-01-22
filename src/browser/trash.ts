@@ -5,18 +5,30 @@ import path from "node:path";
 import { runExec } from "../process/exec.js";
 
 export async function movePathToTrash(targetPath: string): Promise<string> {
+  // Try trash-cli first
   try {
     await runExec("trash", [targetPath], { timeoutMs: 10_000 });
     return targetPath;
   } catch {
-    const trashDir = path.join(os.homedir(), ".Trash");
-    fs.mkdirSync(trashDir, { recursive: true });
-    const base = path.basename(targetPath);
-    let dest = path.join(trashDir, `${base}-${Date.now()}`);
-    if (fs.existsSync(dest)) {
-      dest = path.join(trashDir, `${base}-${Date.now()}-${Math.random()}`);
-    }
-    fs.renameSync(targetPath, dest);
-    return dest;
+    // Ignore, try next method
   }
+
+  // Try gio trash (GNOME/GLib) as fallback for Linux
+  try {
+    await runExec("gio", ["trash", targetPath], { timeoutMs: 10_000 });
+    return targetPath;
+  } catch {
+    // Ignore, fall back to manual move
+  }
+
+  // Manual fallback: move to ~/.Trash (macOS style)
+  const trashDir = path.join(os.homedir(), ".Trash");
+  fs.mkdirSync(trashDir, { recursive: true });
+  const base = path.basename(targetPath);
+  let dest = path.join(trashDir, `${base}-${Date.now()}`);
+  if (fs.existsSync(dest)) {
+    dest = path.join(trashDir, `${base}-${Date.now()}-${Math.random()}`);
+  }
+  fs.renameSync(targetPath, dest);
+  return dest;
 }

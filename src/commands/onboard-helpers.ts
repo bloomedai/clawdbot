@@ -244,9 +244,21 @@ export async function moveToTrash(pathname: string, runtime: RuntimeEnv): Promis
   } catch {
     return;
   }
+
+  // Try trash-cli first
   try {
     await runCommandWithTimeout(["trash", pathname], { timeoutMs: 5000 });
     runtime.log(`Moved to Trash: ${pathname}`);
+    return;
+  } catch {
+    // Ignore, try next method
+  }
+
+  // Try gio trash (GNOME/GLib) as fallback for Linux
+  try {
+    await runCommandWithTimeout(["gio", "trash", pathname], { timeoutMs: 5000 });
+    runtime.log(`Moved to Trash: ${pathname}`);
+    return;
   } catch {
     runtime.log(`Failed to move to Trash (manual delete): ${pathname}`);
   }
